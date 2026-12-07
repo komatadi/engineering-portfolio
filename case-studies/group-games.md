@@ -1,138 +1,74 @@
-# Case Study — Group Games Platform
+# Case Study — Multi-Tenant Platform Architecture
 
 ## Context
 
-A single party game evolved into a reusable mobile-first game platform. The key architectural challenge was preventing the first game's implementation from becoming the architecture for every future game.
+Group Games began as a mobile-first application for a single in-person social game. As new games and private communities became requirements, the challenge shifted from delivering individual features to evolving a reusable platform without destabilising existing gameplay.
 
-The solution therefore separates **Platform**, **Shared Runtime**, and **Game-specific** ownership.
+Three distinct game implementations — Organ-ized Chaos, Quiz Night and Dumb Charades — provide concrete consumers with different interaction, team, timing and scoring requirements. The multi-group initiative extends the platform toward independently governed communities.
 
-## Three-layer architecture
+## Architecture
 
 ```mermaid
-flowchart TB
-    P[Platform]
-    R[Shared Runtime]
-    G1[Game A]
-    G2[Future Game B]
-
-    P --> R
-    R --> G1
-    R --> G2
-
-    P --- P1[Identity / Profiles]
-    P --- P2[Authorization]
-    P --- P3[Branding / Catalog]
-    P --- P4[Durable Points / History]
-
-    R --- R1[Runs]
-    R --- R2[Participants]
-    R --- R3[Rounds]
-    R --- R4[Voting / Teams]
-
-    G1 --- X1[Rules]
-    G1 --- X2[Content]
-    G1 --- X3[Result Semantics]
+flowchart TD
+    P["Platform governance"]
+    P --> GA["Group A: membership and entitlements"]
+    P --> GB["Group B: membership and entitlements"]
+    GA --> R["Composable shared runtime"]
+    GB --> R
+    R --> G1["Organ-ized Chaos"]
+    R --> G2["Quiz Night"]
+    R --> G3["Dumb Charades"]
+    P --- I["Canonical identity and authorization"]
+    P --- L["Durable points and history"]
+    R --- M["Runs, participants, teams, voting and timers"]
 ```
 
-## Core design principle
+*Conceptual view of the existing multi-game architecture and the multi-group extension under validation. The diagram does not imply that the full multi-tenant journey is deployed to production.*
 
-> **Runtime owns mechanics; games own semantics and policy.**
+## Key engineering decisions
 
-This avoids a premature universal `GameEngine` while still enabling capabilities to be promoted into shared runtime when there is a real second consumer.
+### 1. Compose proven capabilities, not a universal game engine
 
-## Identity is not authorization
+Platform owns durable person identity, group membership, access, catalog, points and history. Shared Runtime owns reusable run-scoped mechanics. Each game retains its own rules, content, progression, result semantics and award policy.
 
-One of the strongest architectural decisions was to keep these concepts separate:
+A capability is promoted to the shared runtime when real consumers demonstrate compatible needs. This preserves existing behavior and avoids premature abstraction.
 
-```text
-Authentication
-    ≠
-Durable person identity
-    ≠
-Game participation
-    ≠
-Host capability
-    ≠
-Administrator capability
-```
+> Runtime owns mechanics; games own semantics and policy.
 
-A valid authentication session does not automatically confer privileged capability.
+### 2. Separate identity, authentication and authorization
 
-Server-side services and database policies remain authoritative. UI visibility is treated as usability, not security.
+A durable person is distinct from an authentication account, browser session, group membership and run participation.
 
-## Backend boundaries
+The authentication work extends the platform with email OTP, password and a custom OAuth authorization-code/PKCE-based username/PIN approach for eligible players. Privileged and player access follow distinct policies. Selecting a player for a game is not proof of account ownership.
 
-The backend separates:
+### 3. Scope access to the relevant capability
 
-- Next.js request handling;
-- platform services;
-- shared-runtime services;
-- game services;
-- Supabase access;
-- RLS/RPC authorization; and
-- privileged server-only operations.
+The multi-group model separates Platform Operator, Group Administrator, Game Host and Player capabilities. Membership, assignments and grants are explicit and scoped; authentication alone confers no privileged access.
 
-Privileged credentials are never exposed through browser-safe variables.
+Trusted server checks and PostgreSQL RLS/RPC policies are authoritative. Invitation, approval and revocation journeys are designed around these boundaries rather than relying on UI visibility.
 
-## Database engineering
+### 4. Evolve a live platform incrementally
 
-The system uses migration-driven evolution with explicit verification:
+The migration and release strategy preserves legacy behavior while introducing new capabilities in bounded work packages. Separate development, test and production environments, guarded migration replay, generated database types and regression tests allow changes to be reviewed without treating a hosted database as a scratch environment.
 
-```text
-Architecture / specification
-        ↓
-Additive migration
-        ↓
-Generated types
-        ↓
-RLS + integrity tests
-        ↓
-Disposable database verification
-        ↓
-Application checks
-        ↓
-Explicit hosted deployment
-```
+### 5. Verify real user journeys
 
-The hosted database is not used as a scratch environment for destructive development.
+Storybook supports component and state review; Playwright exercises user journeys. Database integrity and authorization regressions complement application tests. Architecture decisions, capability inventories and acceptance criteria make the scope of each change reviewable.
 
-## Evolutionary architecture
+## Technologies
 
-The platform intentionally avoids large “clean architecture” rewrites for their own sake.
+Next.js, React, TypeScript, Supabase Auth/PostgreSQL/Storage, RLS, RPCs, OAuth/PKCE, Vercel, Storybook, Playwright, GitHub Actions and disposable local database environments.
 
-Key rules include:
+## Implementation maturity
 
-- preserve accepted behavior first;
-- use additive compatibility while extracting shared capabilities;
-- promote a mechanic only when there is evidence it is genuinely reusable;
-- keep run-scoped state run-scoped;
-- keep authorization independent from game state;
-- use regression gates between risky extraction slices; and
-- maintain architecture-decision records for durable choices.
-
-## Technologies used
-
-- Next.js / React / TypeScript
-- Supabase Auth / PostgreSQL / Storage
-- PostgreSQL RLS and RPCs
-- Storybook / component-driven UI
-- GitHub Actions
-- Vercel
-- schema migrations and generated types
-- E2E/unit/component/database verification
+- Multiple game implementations and reusable runtime capabilities exist in the repository.
+- Multi-group admission, role governance and authentication foundations have been developed and integrated into a dedicated validation track; authentication foundation integration was completed in December 2026.
+- Existing-player account enrollment, remaining cross-group gameplay journeys and production rollout are continuing work, not completed production capabilities.
 
 ## What I owned
 
-- platform decomposition;
-- identity and authorization model;
-- shared-runtime boundaries;
-- database ownership principles;
-- migration and verification strategy;
-- architecture documentation;
-- CI/deployment approach;
-- acceptance criteria for implementation work; and
-- iterative review of AI-assisted code changes.
+Platform decomposition, architecture decisions, identity and authorization contracts, shared-runtime boundaries, compatibility strategy, migration and quality gates, AI-assisted implementation reviews and user-journey acceptance.
 
-## What this case study proves
+## What this case study demonstrates
 
-This work demonstrates architecture at implementation depth: not only defining boxes, but specifying which layer owns state, where trust boundaries sit, how schemas evolve, how authorization is enforced, and how architecture can change without destabilizing a working product.
+How to evolve a working application into a multi-tenant platform through explicit ownership boundaries, incremental delivery and evidence-led engineering governance — without sacrificing existing user journeys.

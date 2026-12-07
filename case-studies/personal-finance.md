@@ -1,131 +1,73 @@
-# Case Study — Personal Finance Data Platform
+# Case Study — Financial Data Integration & Intelligence Platform
 
 ## Context
 
-A household finance platform needs to ingest financial documents from multiple providers while preserving exact evidence and avoiding “AI guessed my money” failure modes.
+A personal finance platform needs to consolidate information from different financial providers without losing source evidence or treating uncertain interpretations as financial facts.
 
-The architecture deliberately separates deterministic financial facts from optional intelligence.
+The project evolved from native iOS experimentation into a responsive Next.js PWA backed by a Python financial worker and Supabase. It combines document ingestion with read-only provider integrations, using deterministic data processing as the foundation for future financial intelligence.
 
 ## Architecture
 
 ```mermaid
-flowchart TB
-    I[iPhone / SwiftUI]
-    S[Supabase Backend]
-    W[Python Finance Worker]
-
-    I -->|Authenticated import / review| S
-    S -->|Registered source document| W
-    W -->|Normalized evidence + canonical events| S
-
-    S --- A[Auth / Household RLS]
-    S --- F[Private Source Storage]
-    S --- P[(PostgreSQL)]
-    W --- D[Provider Detection]
-    W --- X[Deterministic Parsing]
-    W --- N[Normalization]
-    W --- R[Reconciliation]
+flowchart TD
+    D["PDF and CSV statements"] --> W["Provider-neutral Python ingestion"]
+    B["Banking API / FinTS"] --> W
+    I["Read-only investment integrations"] --> W
+    W --> E["Source evidence and import history"]
+    W --> C["Validation and reconciliation"]
+    E --> C
+    C --> K["Canonical financial records"]
+    K --> R["Cash, portfolio and net worth read models"]
+    R --> P["Responsive Next.js PWA"]
+    P -->|"Owner-authorized import and review"| W
 ```
 
-## Design rule: evidence before interpretation
+*Conceptual data flow. Provider adapters and operational acceptance have different maturity levels.*
 
-The source-to-canonical flow is explicit:
+## Key engineering decisions
+
+### 1. Separate provider integration from financial truth
+
+Provider-specific adapters handle document families, account binding, API connection and normalization. A shared ingestion layer preserves source lineage and validates evidence before promoting canonical financial records.
+
+Documents and provider API reads are independent evidence paths. Connecting a provider does not automatically start an import or authorize a schedule.
+
+### 2. Preserve evidence and reconcile across sources
 
 ```text
-Source file
-   ↓
-SourceDocument
-   ↓
-ImportBatch
-   ↓
-SourceRecord(s)
-   ↓
-Duplicate / conflict / reconciliation
-   ↓
-Canonical financial event
-   ↓
-Derived financial views
+Source document or provider observation
+    → Import run and source records
+    → Duplicate / conflict / reconciliation
+    → Canonical financial event
+    → Derived financial views
 ```
 
-The original source remains evidence. Classification is an interpretation of that evidence and can evolve independently.
+Source hashes, source-specific identities and cross-source reconciliation prevent repeat imports from silently duplicating or overwriting accepted records. Independently obtained statement and API evidence may support the same canonical transaction; both sources remain traceable. Ambiguous matches and conflicting balance observations require review.
 
-## Deterministic money handling
+### 3. Keep financial calculations deterministic
 
-Authoritative financial values are handled using deterministic parsing and exact decimal arithmetic.
+Exact decimal arithmetic, explicit currencies, dated balance observations and deterministic rules remain authoritative for amounts and financial reconciliation. LLM-based interpretation or classification is a possible downstream capability, not a source of monetary truth.
 
-LLMs are intentionally **not authoritative** for:
+### 4. Design for privacy and controlled deployment
 
-- monetary amounts;
-- dates;
-- account identity;
-- transaction existence; or
-- reconciliation.
+The architecture uses authenticated access, household-scoped authorization, private source storage and server-side financial services. Synthetic fixtures, disposable databases and negative authorization tests are used to verify isolation.
 
-AI can later assist with interpretation/classification, but it sits downstream of deterministic extraction.
+The active development and integration environment uses Vercel and Supabase Cloud. A self-hosted NAS deployment of the PWA, worker and dedicated database/storage services is the production target, subject to separate release and operational acceptance.
 
-## Idempotency and duplicate safety
+## Technologies
 
-The same document can safely be selected more than once.
+Next.js PWA, React, TypeScript, Python, Supabase/PostgreSQL/Auth/Storage, RLS, PDF/CSV parsing, Decimal arithmetic, FinTS, provider APIs, Docker/NAS, Vercel, pytest, pgTAP, Playwright and GitHub Actions. SwiftUI remains an earlier exploration and possible future client.
 
-The system uses source hashes, semantic identity and canonical lineage to distinguish:
+## Implementation maturity
 
-- exact duplicate evidence;
-- semantically duplicate events;
-- conflicting evidence; and
-- genuinely new activity.
-
-Conflicting sources cannot silently overwrite accepted canonical data.
-
-## Security model
-
-- household-scoped RLS;
-- private source-document storage;
-- immutable evidence fields;
-- server-owned source identity;
-- no production financial documents in the code repository;
-- sensitive-file checks in CI; and
-- device-level session/lock boundaries in the iOS architecture.
-
-## Multi-provider architecture
-
-Provider-specific parsing is hidden behind a provider-neutral ingestion orchestrator.
-
-```mermaid
-flowchart LR
-    S[Registered Source] --> O[Ingestion Orchestrator]
-    O --> P1[Provider Adapter A]
-    O --> P2[Provider Adapter B]
-    O --> U[Unknown / Review]
-    P1 --> C[Canonical Promotion]
-    P2 --> C
-```
-
-This preserves the already-accepted provider path while enabling additional providers through additive implementation.
-
-## Technologies used
-
-- SwiftUI / iOS
-- Python
-- Supabase / PostgreSQL / RLS
-- private object storage
-- deterministic PDF/CSV parsing
-- Decimal arithmetic
-- Ruff / mypy / pytest
-- pgTAP / database integrity tests
-- GitHub Actions
+- PDF/CSV ingestion, provider-neutral orchestration, financial read models and cross-source reconciliation are implemented in the integration track.
+- Owner-triggered FinTS bank imports and initial read-only investment-provider connections have been integrated or accepted at implementation/sandbox level.
+- Full privacy verification, remaining end-to-end acceptance, scheduled ingestion and self-hosted production rollout are not represented as complete.
 
 ## What I owned
 
-- architecture and source-of-truth semantics;
-- source lineage model;
-- parser/orchestrator boundaries;
-- duplicate/conflict rules;
-- deterministic-vs-AI decision;
-- privacy constraints;
-- verification strategy;
-- read-model semantics; and
-- phased implementation roadmap.
+Source-of-truth semantics, provider integration contracts, canonical data and read-model design, duplicate/conflict handling, deterministic-vs-AI boundaries, privacy requirements, deployment strategy and verification approach.
 
-## What this case study proves
+## What this case study demonstrates
 
-This is less about building a dashboard and more about data architecture discipline: defining what is authoritative, preserving evidence, handling ambiguity explicitly, making ingestion replay-safe, and ensuring intelligence cannot corrupt financial truth.
+How to integrate heterogeneous financial sources into a traceable, deterministic data foundation, preserving evidence and correctness before introducing intelligent interpretation or automation.
